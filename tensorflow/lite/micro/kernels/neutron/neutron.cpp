@@ -113,8 +113,16 @@ TfLiteStatus Prepare(TfLiteContext* context, TfLiteNode* node) {
   error = neutronModelPrepare(&neutron->model_config, &neutron->model_handle);
 
   if (error != ENONE) {
-    if ((GET_ERROR_COMPONENT(error) == ERROR_COMPONENT_DRIVER) &&
-        (GET_ERROR_CATEGORY(error) == ERROR_CATEGORY_DRIVER_UCODE)) {
+    // Support both legacy categories and flat Neutron error codes.
+    const bool is_driver_microcode_error =
+        (GET_ERROR_COMPONENT(error) == ERROR_COMPONENT_DRIVER) &&
+#if defined(GET_ERROR_CATEGORY)
+        (GET_ERROR_CATEGORY(error) == ERROR_CATEGORY_DRIVER_UCODE);
+#else
+        ((GET_ERROR_CODE(error) == DRIVER_UCODE_BAD_MAGIC) ||
+         (GET_ERROR_CODE(error) == DRIVER_UCODE_BAD_VERSION));
+#endif
+    if (is_driver_microcode_error) {
       MicroPrintf("Incompatible Neutron NPU microcode and driver versions! Please, convert the model with Neutron converter tool intended for this SDK release.");
     } else {
       MicroPrintf("Internal Neutron NPU driver error %x in model prepare!", error);
